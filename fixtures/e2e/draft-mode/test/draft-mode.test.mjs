@@ -135,6 +135,22 @@ for (const mode of modes) {
       assert.ok(cookie(setCookies, 'sanity-preview-partitioned'))
     })
 
+    it('keeps draft mode cookies partitioned on the initial cross-site iframe request when storage access is active', async () => {
+      const res = await fetch(enableUrl('/p/a'), {
+        redirect: 'manual',
+        headers: {
+          'sec-fetch-dest': 'iframe',
+          'sec-fetch-site': 'cross-site',
+          'sec-fetch-storage-access': 'active',
+        },
+      })
+      assert.equal(res.status, 307)
+      const setCookies = res.headers.getSetCookie()
+      assert.match(cookie(setCookies, '__prerender_bypass'), /Partitioned/i)
+      assert.match(cookie(setCookies, 'sanity-preview-perspective'), /Partitioned/i)
+      assert.ok(cookie(setCookies, 'sanity-preview-partitioned'))
+    })
+
     it('renders draft content with stega, across client navigations and Live events', async () => {
       mock.reset()
       const context = await browser.newContext()
@@ -189,9 +205,9 @@ for (const mode of modes) {
         const page = await context.newPage()
         const errors = []
         page.on('pageerror', (error) => errors.push(error.message))
+        const cdp = await context.newCDPSession(page)
+        await cdp.send('Network.enable')
         if (blockThirdPartyCookies) {
-          const cdp = await context.newCDPSession(page)
-          await cdp.send('Network.enable')
           await cdp.send('Network.setCookieControls', {
             enableThirdPartyCookieRestriction: true,
             disableThirdPartyCookieMetadata: true,
@@ -205,6 +221,15 @@ for (const mode of modes) {
         await expectText(page.locator('#status'), 'connected', 30_000)
         await expectText(preview.locator('#presentation-tool'), 'true')
         assert.notEqual(await page.locator('#perspective-requests').innerText(), '0')
+
+        const {cookies} = await cdp.send('Network.getAllCookies')
+        const bypassCookies = cookies.filter((item) => item.name === '__prerender_bypass')
+        assert.equal(bypassCookies.length, 1)
+        assert.ok(bypassCookies[0].partitionKey, 'expected __prerender_bypass to be partitioned')
+        assert.ok(
+          cookies.some((item) => item.name === 'sanity-preview-partitioned' && item.partitionKey),
+          'expected sanity-preview-partitioned to be partitioned',
+        )
 
         await page.locator('#perspective-published').click()
         await expectText(preview.locator('#title:visible'), 'Published v1 (a)')

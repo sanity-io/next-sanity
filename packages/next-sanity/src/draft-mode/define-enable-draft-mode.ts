@@ -140,13 +140,21 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
         draftModeStore.enable()
       }
 
+      // Override cookie header for draft mode for usage in live-preview
+      // https://github.com/vercel/next.js/issues/49927
+      const cookieStore = await cookies()
+
       // Safari blocks unpartitioned third-party cookies. When the enable route is
       // hit from a cross-site iframe (Presentation), opt into CHIPS so the cookies
       // are stored under the studio's partition. Skip partitioning for top-level /
       // same-site requests so draftMode().disable() can still clear them. Skip it
-      // as well when storage access is active for this request: those cookies
-      // belong in the unpartitioned jar the Storage Access API just unblocked -
-      // `Partitioned` would put them back in the jar the browser is blocking.
+      // as well only when falling back to the unpartitioned jar after a probe
+      // proved CHIPS was rejected (or continuing a session already using that jar,
+      // where the bypass cookie is present without the partitioned flag): Chrome
+      // sends `Sec-Fetch-Storage-Access: active` on every cross-site iframe
+      // request whenever third-party cookies are allowed, so checking `active`
+      // unconditionally breaks CHIPS and leaves any stale partitioned
+      // `__prerender_bypass` cookie in place alongside the new unpartitioned one.
       // Do not also write unpartitioned copies here. Next's ResponseCookies map
       // (and cookies().set) is keyed by name, not partition-key: a second set()
       // last-write-wins and `replace()` rewrites Set-Cookie from that map, so
@@ -159,11 +167,11 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
       // matches the partitioned flag. Unupgraded Studios' Open preview must go
       // through `previewMode.enable` instead.
       // https://github.com/sanity-io/sanity/issues/12806
-      const partitioned = crossSiteIframe && storageAccess !== 'active'
+      const useUnpartitionedStorageAccess =
+        storageAccess === 'active' &&
+        (hasBypassCookie ? !cookieStore.has(partitionedCookieName) : isProbe)
+      const partitioned = crossSiteIframe && !useUnpartitionedStorageAccess
 
-      // Override cookie header for draft mode for usage in live-preview
-      // https://github.com/vercel/next.js/issues/49927
-      const cookieStore = await cookies()
       const cookie = cookieStore.get('__prerender_bypass')!
       cookieStore.set({
         name: '__prerender_bypass',

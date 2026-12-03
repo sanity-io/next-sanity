@@ -498,6 +498,51 @@ describe('cookie access fallback (Firefox ETP)', () => {
     )
   })
 
+  test('leaves the first attempt to CHIPS even when storage access is active by default', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const GET = await importGET()
+
+    await expect(
+      GET(createRequest({...iframeHeaders, 'sec-fetch-storage-access': 'active'})),
+    ).rejects.toThrow(probeRedirect)
+
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: '__prerender_bypass', partitioned: true}),
+    )
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: perspectiveCookieName, partitioned: true}),
+    )
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: partitionedCookieName, partitioned: true}),
+    )
+  })
+
+  test('keeps cookies partitioned on the probe when CHIPS succeeded with active storage access', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    hasPartitionedFlag = true
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest(
+          {...iframeHeaders, 'sec-fetch-storage-access': 'active'},
+          {'sanity-preview-probe': '1'},
+        ),
+      ),
+    ).rejects.toThrow('REDIRECT:/preview')
+
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: '__prerender_bypass', partitioned: true}),
+    )
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: partitionedCookieName, partitioned: true}),
+    )
+    expect(cookieDelete.mock.calls.some((call) => call[0]?.name === partitionedCookieName)).toBe(
+      false,
+    )
+  })
+
   test('sets unpartitioned cookies, clears the flag cookie, and re-probes when storage access is active', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     const GET = await importGET()
@@ -524,6 +569,35 @@ describe('cookie access fallback (Firefox ETP)', () => {
       sameSite: 'none',
       partitioned: false,
     })
+    expect(cookieSet.mock.calls.some((call) => call[0]?.name === partitionedCookieName)).toBe(false)
+    expect(cookieDelete).toHaveBeenCalledWith({
+      name: partitionedCookieName,
+      httpOnly: true,
+      path: '/',
+      secure: true,
+      sameSite: 'none',
+      partitioned: true,
+    })
+  })
+
+  test('keeps cookies unpartitioned once the active storage-access re-probe succeeds', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    hasPartitionedFlag = false
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest(
+          {...iframeHeaders, 'sec-fetch-storage-access': 'active'},
+          {'sanity-preview-probe': '2'},
+        ),
+      ),
+    ).rejects.toThrow('REDIRECT:/preview')
+
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: '__prerender_bypass', partitioned: false}),
+    )
     expect(cookieSet.mock.calls.some((call) => call[0]?.name === partitionedCookieName)).toBe(false)
     expect(cookieDelete).toHaveBeenCalledWith({
       name: partitionedCookieName,
