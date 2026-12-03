@@ -609,6 +609,30 @@ describe('cookie access fallback (Firefox ETP)', () => {
     })
   })
 
+  test('rewrites the partitioned cookies when both jars send a bypass cookie and the flag is missing', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    hasPartitionedFlag = false
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest({
+          ...iframeHeaders,
+          'sec-fetch-storage-access': 'active',
+          'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+        }),
+      ),
+    ).rejects.toThrow('REDIRECT:/preview')
+
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: '__prerender_bypass', partitioned: true}),
+    )
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: partitionedCookieName, partitioned: true}),
+    )
+  })
+
   test('stops re-probing active requests at the attempt cap', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     const GET = await importGET()
