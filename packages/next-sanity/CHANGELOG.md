@@ -1,5 +1,11 @@
 # next-sanity
 
+## 13.5.2
+
+### Patch Changes
+
+- [#4023](https://github.com/sanity-io/next-sanity/pull/4023) [`cb7bf80`](https://github.com/sanity-io/next-sanity/commit/cb7bf805571caea448604dac5d5d9cc3a3e391cf) Thanks [@stipsan](https://github.com/stipsan)! - Widen the `sanity` peer dependency range to include `^7.0.0-0`.
+
 ## 13.5.1
 
 ### Patch Changes
