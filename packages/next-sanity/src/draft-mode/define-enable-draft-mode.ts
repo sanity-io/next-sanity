@@ -12,6 +12,25 @@ import {
   renderCookieAccessInterstitial,
 } from './cookie-access-fallback'
 
+const cleanupSearchParam = 'sanity-preview-cleanup'
+
+function hasDuplicateCookie(cookieHeader: string | null, name: string): boolean {
+  if (!cookieHeader) {
+    return false
+  }
+  const prefix = `${name}=`
+  let count = 0
+  for (const pair of cookieHeader.split(';')) {
+    if (pair.trimStart().startsWith(prefix)) {
+      count += 1
+      if (count > 1) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
 /**
  * @public
  */
@@ -101,16 +120,17 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
       const url = new URL(request.url)
       const probedAttempt = Number.parseInt(url.searchParams.get(probeSearchParam) ?? '', 10)
       const isProbe = Number.isInteger(probedAttempt) && probedAttempt >= 1
+      const isCleanupRetry = url.searchParams.has(cleanupSearchParam)
 
       // `Sec-Fetch-Site` reflects the navigation's initiator, so retries
       // initiated by the interstitial inside the cross-site iframe arrive as
-      // `same-origin`. The probe param only enters the flow through this
-      // route's own cross-site handling, so its presence carries the
+      // `same-origin`. The probe and cleanup params only enter the flow through
+      // this route's own cross-site handling, so their presence carries the
       // cross-site signal across those retries.
       const crossSiteIframe =
         isSecure &&
         request.headers.get('sec-fetch-dest') === 'iframe' &&
-        (request.headers.get('sec-fetch-site') === 'cross-site' || isProbe)
+        (request.headers.get('sec-fetch-site') === 'cross-site' || isProbe || isCleanupRetry)
 
       // Storage Access Headers: `inactive` means the browser has already
       // granted the `storage-access` permission but did not activate it for
@@ -133,6 +153,48 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
             'Vary': 'Sec-Fetch-Storage-Access',
           },
         })
+      }
+
+      // Duplicate draft-mode cookies mean both the partitioned and unpartitioned
+      // jars are being sent (for example a partitioned jar from before 13.5.1
+      // alongside a newer unpartitioned jar written by 13.5.1). Next's
+      // ResponseCookies map is name-keyed, so a single response cannot both
+      // rewrite the partitioned cookies and expire the unpartitioned ones.
+      // Because Chrome orders the Cookie header by creation time (preserving it
+      // on overwrite) and Next's RequestCookies is last-write-wins, leaving the
+      // newer unpartitioned cookies in place would shadow every subsequent write
+      // to the partitioned jar (including perspective and variant server
+      // actions). Expire the unpartitioned copies on a cleanup hop first and
+      // redirect back here so the next hop writes only the partitioned jar.
+      const cookieHeader = request.headers.get('cookie')
+      const hasConflictingCookies =
+        hasDuplicateCookie(cookieHeader, '__prerender_bypass') ||
+        hasDuplicateCookie(cookieHeader, perspectiveCookieName) ||
+        hasDuplicateCookie(cookieHeader, variantCookieName)
+      if (crossSiteIframe && hasConflictingCookies && !isCleanupRetry) {
+        const cookieStore = await cookies()
+        for (const name of ['__prerender_bypass', perspectiveCookieName, variantCookieName]) {
+          cookieStore.delete({
+            name,
+            httpOnly: true,
+            path: '/',
+            secure: true,
+            sameSite: 'none',
+            partitioned: false,
+          })
+        }
+        cookieStore.set({
+          name: partitionedCookieName,
+          value: '1',
+          httpOnly: true,
+          path: '/',
+          secure: true,
+          sameSite: 'none',
+          partitioned: true,
+        })
+        url.searchParams.delete(probeSearchParam)
+        url.searchParams.set(cleanupSearchParam, '1')
+        return redirect(`${url.pathname}${url.search}`)
       }
 
       // Let's enable draft mode if it's not already enabled
@@ -167,17 +229,10 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
       // matches the partitioned flag. Unupgraded Studios' Open preview must go
       // through `previewMode.enable` instead.
       // https://github.com/sanity-io/sanity/issues/12806
-      // Two `__prerender_bypass` cookies in the request mean the partitioned and
-      // unpartitioned jars are both being sent, and a stale partitioned copy
-      // (for example left behind by 13.5.1) makes first-wins cookie parsers at
-      // the edge disagree with Next.js, which reads the last one. That is not an
-      // established unpartitioned session: rewrite the partitioned copy instead.
-      const hasConflictingBypassCookies =
-        (request.headers.get('cookie')?.match(/(?:^|;\s*)__prerender_bypass=/g)?.length ?? 0) > 1
       const useUnpartitionedStorageAccess =
         storageAccess === 'active' &&
         (hasBypassCookie
-          ? !cookieStore.has(partitionedCookieName) && !hasConflictingBypassCookies
+          ? !cookieStore.has(partitionedCookieName) && !hasConflictingCookies
           : isProbe)
       const partitioned = crossSiteIframe && !useUnpartitionedStorageAccess
 

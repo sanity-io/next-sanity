@@ -609,7 +609,7 @@ describe('cookie access fallback (Firefox ETP)', () => {
     })
   })
 
-  test('rewrites the partitioned cookies when both jars send a bypass cookie and the flag is missing', async () => {
+  test('expires unpartitioned cookies and redirects for a partitioned rewrite when both jars send a bypass cookie', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     isDraftMode = true
     hasPartitionedFlag = false
@@ -617,11 +617,132 @@ describe('cookie access fallback (Firefox ETP)', () => {
 
     await expect(
       GET(
+        createRequest(
+          {
+            ...iframeHeaders,
+            'sec-fetch-storage-access': 'active',
+            'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+          },
+          {'sanity-preview-probe': '1'},
+        ),
+      ),
+    ).rejects.toThrow(
+      'REDIRECT:/api/draft-mode/enable?sanity-preview-secret=secret&sanity-preview-cleanup=1',
+    )
+
+    expect(draftModeEnable).not.toHaveBeenCalled()
+    expect(cookieDelete).toHaveBeenCalledWith({
+      name: '__prerender_bypass',
+      httpOnly: true,
+      path: '/',
+      secure: true,
+      sameSite: 'none',
+      partitioned: false,
+    })
+    expect(cookieDelete).toHaveBeenCalledWith({
+      name: perspectiveCookieName,
+      httpOnly: true,
+      path: '/',
+      secure: true,
+      sameSite: 'none',
+      partitioned: false,
+    })
+    expect(cookieDelete).toHaveBeenCalledWith({
+      name: variantCookieName,
+      httpOnly: true,
+      path: '/',
+      secure: true,
+      sameSite: 'none',
+      partitioned: false,
+    })
+    expect(cookieSet).toHaveBeenCalledWith({
+      name: partitionedCookieName,
+      value: '1',
+      httpOnly: true,
+      path: '/',
+      secure: true,
+      sameSite: 'none',
+      partitioned: true,
+    })
+    expect(cookieSet.mock.calls.some((call) => call[0]?.name === '__prerender_bypass')).toBe(false)
+  })
+
+  test('expires unpartitioned cookies when only perspective or variant cookies are duplicated', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    hasPartitionedFlag = true
+    const GET = await importGET()
+
+    await expect(
+      GET(
         createRequest({
           ...iframeHeaders,
           'sec-fetch-storage-access': 'active',
-          'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+          'cookie': `${perspectiveCookieName}=drafts; ${perspectiveCookieName}=published`,
         }),
+      ),
+    ).rejects.toThrow(
+      'REDIRECT:/api/draft-mode/enable?sanity-preview-secret=secret&sanity-preview-cleanup=1',
+    )
+
+    expect(cookieDelete).toHaveBeenCalledWith(
+      expect.objectContaining({name: perspectiveCookieName, partitioned: false}),
+    )
+    expect(cookieDelete).toHaveBeenCalledWith(
+      expect.objectContaining({name: variantCookieName, partitioned: false}),
+    )
+  })
+
+  test('rewrites partitioned cookies on the cleanup retry even if the remaining partitioned bypass cookie is stale', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = false
+    hasPartitionedFlag = true
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest(
+          {
+            'sec-fetch-dest': 'iframe',
+            'sec-fetch-site': 'same-origin',
+            'sec-fetch-storage-access': 'active',
+            'cookie': '__prerender_bypass=stale; sanity-preview-partitioned=1',
+          },
+          {'sanity-preview-cleanup': '1'},
+        ),
+      ),
+    ).rejects.toThrow(
+      'REDIRECT:/api/draft-mode/enable?sanity-preview-secret=secret&sanity-preview-cleanup=1&sanity-preview-probe=1',
+    )
+
+    expect(draftModeEnable).toHaveBeenCalledOnce()
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: '__prerender_bypass', partitioned: true}),
+    )
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: perspectiveCookieName, partitioned: true}),
+    )
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: partitionedCookieName, partitioned: true}),
+    )
+  })
+
+  test('does not loop if conflicting cookies are still present on the cleanup retry', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    hasPartitionedFlag = false
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest(
+          {
+            ...iframeHeaders,
+            'sec-fetch-storage-access': 'active',
+            'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+          },
+          {'sanity-preview-cleanup': '1'},
+        ),
       ),
     ).rejects.toThrow('REDIRECT:/preview')
 

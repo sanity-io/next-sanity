@@ -241,6 +241,94 @@ for (const mode of modes) {
       })
     }
 
+    it('clears stale unpartitioned cookies so Presentation perspective changes take effect when both jars are present', async () => {
+      mock.reset()
+      const context = await browser.newContext()
+      const page = await context.newPage()
+      const errors = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Network.enable')
+
+      // 1. Seed the older partitioned jar (T1), matching pre-13.5.1 sessions.
+      await page.goto(`${STUDIO}/presentation?src=${encodeURIComponent(enableUrl('/p/a'))}`)
+      const preview = page.frameLocator('#preview')
+      await expectText(preview.locator('#draft-mode'), 'DRAFT', 60_000)
+      await expectText(page.locator('#status'), 'connected', 30_000)
+      await page.goto('about:blank')
+
+      // 2. Seed a newer unpartitioned jar (T2 > T1) and drop the partitioned flag,
+      //    reproducing the dual-cookie state left behind by 13.5.1.
+      const topLevelPage = await context.newPage()
+      await topLevelPage.goto(enableUrl('/p/a'))
+      await expectText(topLevelPage.locator('#draft-mode'), 'DRAFT')
+      await topLevelPage.close()
+
+      const before = (await cdp.send('Network.getAllCookies')).cookies
+      const flagCookie = before.find((item) => item.name === 'sanity-preview-partitioned')
+      assert.ok(flagCookie, 'expected sanity-preview-partitioned before simulating 13.5.1')
+      await cdp.send('Network.deleteCookies', {
+        name: 'sanity-preview-partitioned',
+        url: APP,
+        partitionKey: flagCookie.partitionKey,
+      })
+
+      const seeded = (await cdp.send('Network.getAllCookies')).cookies
+      assert.equal(
+        seeded.filter((item) => item.name === '__prerender_bypass').length,
+        2,
+        'expected both partitioned and unpartitioned __prerender_bypass cookies',
+      )
+      assert.equal(
+        seeded.filter((item) => item.name === 'sanity-preview-perspective').length,
+        2,
+        'expected both partitioned and unpartitioned sanity-preview-perspective cookies',
+      )
+
+      // 3. Re-enter Presentation and change perspective; the newer unpartitioned
+      //    cookies must be expired so partitioned writes are not shadowed.
+      await page.goto(`${STUDIO}/presentation?src=${encodeURIComponent(enableUrl('/p/a'))}`)
+      await expectText(preview.locator('#draft-mode'), 'DRAFT', 60_000)
+      await expectText(preview.locator('#title:visible'), 'Draft v1 (a)')
+      await expectText(page.locator('#status'), 'connected', 30_000)
+
+      const {cookies} = await cdp.send('Network.getAllCookies')
+      const bypassCookies = cookies.filter((item) => item.name === '__prerender_bypass')
+      const perspectiveCookies = cookies.filter(
+        (item) => item.name === 'sanity-preview-perspective',
+      )
+      assert.equal(
+        bypassCookies.length,
+        1,
+        'expected unpartitioned __prerender_bypass to be expired',
+      )
+      assert.ok(
+        bypassCookies[0].partitionKey,
+        'expected remaining __prerender_bypass to be partitioned',
+      )
+      assert.equal(
+        perspectiveCookies.length,
+        1,
+        'expected unpartitioned sanity-preview-perspective to be expired',
+      )
+      assert.ok(
+        perspectiveCookies[0].partitionKey,
+        'expected remaining sanity-preview-perspective to be partitioned',
+      )
+      assert.ok(
+        cookies.some((item) => item.name === 'sanity-preview-partitioned' && item.partitionKey),
+        'expected sanity-preview-partitioned to be partitioned',
+      )
+
+      await page.locator('#perspective-published').click()
+      await expectText(preview.locator('#title:visible'), 'Published v1 (a)')
+      await expectText(preview.locator('#draft-mode'), 'DRAFT')
+      await page.locator('#perspective-drafts').click()
+      await expectText(preview.locator('#title:visible'), 'Draft v1 (a)')
+      assert.deepEqual(errors, [])
+      await context.close()
+    })
+
     it('keeps serving published content to visitors without draft mode', async () => {
       const html = await (await fetch(`${APP}/p/a`)).text()
       assert.match(html, /id="draft-mode">PUBLISHED</)
