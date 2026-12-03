@@ -609,6 +609,64 @@ describe('cookie access fallback (Firefox ETP)', () => {
     })
   })
 
+  test('expires stale partitioned cookies and re-probes when both jars send a bypass cookie', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    hasPartitionedFlag = false
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest({
+          ...iframeHeaders,
+          'sec-fetch-storage-access': 'active',
+          'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+        }),
+      ),
+    ).rejects.toThrow(probeRedirect)
+
+    expect(cookieSet).not.toHaveBeenCalled()
+    for (const name of [
+      '__prerender_bypass',
+      perspectiveCookieName,
+      variantCookieName,
+      partitionedCookieName,
+    ]) {
+      expect(cookieDelete).toHaveBeenCalledWith({
+        name,
+        httpOnly: true,
+        path: '/',
+        secure: true,
+        sameSite: 'none',
+        partitioned: true,
+      })
+    }
+  })
+
+  test('stops expiring duplicate bypass cookies at the attempt cap', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    hasPartitionedFlag = false
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest(
+          {
+            ...iframeHeaders,
+            'sec-fetch-storage-access': 'active',
+            'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+          },
+          {'sanity-preview-probe': '3'},
+        ),
+      ),
+    ).rejects.toThrow('REDIRECT:/preview')
+
+    expect(cookieSet).toHaveBeenCalledWith(
+      expect.objectContaining({name: '__prerender_bypass', partitioned: false}),
+    )
+  })
+
   test('stops re-probing active requests at the attempt cap', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     const GET = await importGET()

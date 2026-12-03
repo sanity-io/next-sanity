@@ -241,6 +241,77 @@ for (const mode of modes) {
       })
     }
 
+    it('clears a stale partitioned bypass cookie when an unpartitioned bypass cookie is already present', async () => {
+      mock.reset()
+      const context = await browser.newContext()
+      const page = await context.newPage()
+      const errors = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Network.enable')
+
+      // Seed the 13.5.1 split-jar state: an older stale partitioned bypass cookie
+      // followed by a newer valid unpartitioned bypass cookie, with no flag cookie.
+      await cdp.send('Network.setCookie', {
+        name: '__prerender_bypass',
+        value: 'stale-partitioned',
+        url: APP,
+        path: '/',
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        partitionKey: {topLevelSite: STUDIO, hasCrossSiteAncestor: true},
+      })
+      await cdp.send('Network.setCookie', {
+        name: 'sanity-preview-perspective',
+        value: 'published',
+        url: APP,
+        path: '/',
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        partitionKey: {topLevelSite: STUDIO, hasCrossSiteAncestor: true},
+      })
+      // Create the valid unpartitioned cookies second so Chrome sends the stale
+      // partitioned cookie first and the fresh unpartitioned cookie second.
+      await page.goto(enableUrl('/p/a'))
+      await expectText(page.locator('#draft-mode'), 'DRAFT')
+
+      const beforeCookies = (await cdp.send('Network.getAllCookies')).cookies.filter(
+        (item) => item.name === '__prerender_bypass',
+      )
+      assert.equal(beforeCookies.length, 2, 'expected both partitioned and unpartitioned cookies')
+
+      await page.goto(`${STUDIO}/presentation?src=${encodeURIComponent(enableUrl('/p/a'))}`)
+      const preview = page.frameLocator('#preview')
+      await expectText(preview.locator('#draft-mode'), 'DRAFT', 60_000)
+      await expectText(preview.locator('#title:visible'), 'Draft v1 (a)')
+      await expectText(page.locator('#status'), 'connected', 30_000)
+      await expectText(preview.locator('#presentation-tool'), 'true')
+
+      const {cookies} = await cdp.send('Network.getAllCookies')
+      const bypassCookies = cookies.filter((item) => item.name === '__prerender_bypass')
+      assert.equal(
+        bypassCookies.length,
+        1,
+        `expected stale partitioned bypass cookie to be cleared, got: ${JSON.stringify(bypassCookies)}`,
+      )
+      assert.notEqual(bypassCookies[0].value, 'stale-partitioned')
+      assert.equal(
+        cookies.filter((item) => item.name === 'sanity-preview-perspective').length,
+        1,
+        'expected stale partitioned perspective cookie to be cleared',
+      )
+
+      await page.locator('#perspective-published').click()
+      await expectText(preview.locator('#title:visible'), 'Published v1 (a)')
+      await expectText(preview.locator('#draft-mode'), 'DRAFT')
+      await page.locator('#perspective-drafts').click()
+      await expectText(preview.locator('#title:visible'), 'Draft v1 (a)')
+      assert.deepEqual(errors, [])
+      await context.close()
+    })
+
     it('keeps serving published content to visitors without draft mode', async () => {
       const html = await (await fetch(`${APP}/p/a`)).text()
       assert.match(html, /id="draft-mode">PUBLISHED</)

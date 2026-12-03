@@ -12,6 +12,8 @@ import {
   renderCookieAccessInterstitial,
 } from './cookie-access-fallback'
 
+const bypassCookieHeaderPattern = /(?:^|;)\s*__prerender_bypass=/g
+
 /**
  * @public
  */
@@ -101,6 +103,7 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
       const url = new URL(request.url)
       const probedAttempt = Number.parseInt(url.searchParams.get(probeSearchParam) ?? '', 10)
       const isProbe = Number.isInteger(probedAttempt) && probedAttempt >= 1
+      const attempt = isProbe ? probedAttempt : 0
 
       // `Sec-Fetch-Site` reflects the navigation's initiator, so retries
       // initiated by the interstitial inside the cross-site iframe arrive as
@@ -143,6 +146,39 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
       // Override cookie header for draft mode for usage in live-preview
       // https://github.com/vercel/next.js/issues/49927
       const cookieStore = await cookies()
+
+      // Two `__prerender_bypass` cookies in a cross-site iframe request with
+      // active storage access mean both the partitioned and unpartitioned jars
+      // are being sent. Leaving the partitioned copy behind breaks first-wins
+      // edge caches when a stale partitioned cookie precedes a fresh
+      // unpartitioned one, and rewriting the partitioned copy leaves the
+      // unpartitioned one shadowing later perspective/variant writes. Because
+      // `cookies()` is keyed by name and cannot both expire one jar and set the
+      // other in a single response, expire the partitioned cookies and bounce
+      // back through the probe so the unpartitioned jar is verified on its own.
+      const hasDuplicateBypassCookies =
+        (request.headers.get('cookie')?.match(bypassCookieHeaderPattern)?.length ?? 0) > 1
+      if (
+        crossSiteIframe &&
+        storageAccess === 'active' &&
+        hasBypassCookie &&
+        hasDuplicateBypassCookies &&
+        attempt < maxProbeAttempts
+      ) {
+        const partitionedDeleteAttrs = {
+          httpOnly: true,
+          path: '/',
+          secure: true,
+          sameSite: 'none' as const,
+          partitioned: true,
+        }
+        cookieStore.delete({name: '__prerender_bypass', ...partitionedDeleteAttrs})
+        cookieStore.delete({name: perspectiveCookieName, ...partitionedDeleteAttrs})
+        cookieStore.delete({name: variantCookieName, ...partitionedDeleteAttrs})
+        cookieStore.delete({name: partitionedCookieName, ...partitionedDeleteAttrs})
+        url.searchParams.set(probeSearchParam, String(attempt + 1))
+        redirect(`${url.pathname}${url.search}`)
+      }
 
       // Safari blocks unpartitioned third-party cookies. When the enable route is
       // hit from a cross-site iframe (Presentation), opt into CHIPS so the cookies
@@ -256,7 +292,6 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
       // declared a failure - bounded to avoid redirect loops when even those
       // cookies are rejected.
       if (crossSiteIframe && !hasBypassCookie) {
-        const attempt = isProbe ? probedAttempt : 0
         if (attempt === 0 || (storageAccess === 'active' && attempt < maxProbeAttempts)) {
           url.searchParams.set(probeSearchParam, String(attempt + 1))
           redirect(`${url.pathname}${url.search}`)
