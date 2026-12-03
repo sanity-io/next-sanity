@@ -609,6 +609,78 @@ describe('cookie access fallback (Firefox ETP)', () => {
     })
   })
 
+  test('expires split unpartitioned draft-mode cookies in a repair hop before enabling', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest({
+          ...iframeHeaders,
+          'sec-fetch-storage-access': 'active',
+          'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+        }),
+      ),
+    ).rejects.toThrow(
+      'REDIRECT:/api/draft-mode/enable?sanity-preview-secret=secret&sanity-preview-repair=1',
+    )
+
+    expect(cookieDelete).toHaveBeenCalledWith({
+      name: '__prerender_bypass',
+      httpOnly: true,
+      path: '/',
+      secure: true,
+      sameSite: 'none',
+      partitioned: false,
+    })
+    expect(cookieSet).not.toHaveBeenCalled()
+    expect(draftModeEnable).not.toHaveBeenCalled()
+  })
+
+  test('does not repeat the split-jar repair after the hop', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest(
+          {
+            ...iframeHeaders,
+            'sec-fetch-storage-access': 'active',
+            'cookie': '__prerender_bypass=stale; __prerender_bypass=bypass-secret',
+          },
+          {'sanity-preview-repair': '1'},
+        ),
+      ),
+    ).rejects.toThrow('REDIRECT:/preview')
+
+    expect(cookieDelete.mock.calls.some((call) => call[0]?.name === '__prerender_bypass')).toBe(
+      false,
+    )
+  })
+
+  test('does not repair a single bypass cookie', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    isDraftMode = true
+    const GET = await importGET()
+
+    await expect(
+      GET(
+        createRequest({
+          ...iframeHeaders,
+          'sec-fetch-storage-access': 'active',
+          'cookie': '__prerender_bypass=bypass-secret',
+        }),
+      ),
+    ).rejects.toThrow('REDIRECT:/preview')
+
+    expect(cookieDelete.mock.calls.some((call) => call[0]?.name === '__prerender_bypass')).toBe(
+      false,
+    )
+  })
+
   test('stops re-probing active requests at the attempt cap', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     const GET = await importGET()

@@ -12,6 +12,8 @@ import {
   renderCookieAccessInterstitial,
 } from './cookie-access-fallback'
 
+const splitJarRepairSearchParam = 'sanity-preview-repair'
+
 /**
  * @public
  */
@@ -135,14 +137,44 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
         })
       }
 
+      // Override cookie header for draft mode for usage in live-preview
+      // https://github.com/vercel/next.js/issues/49927
+      const cookieStore = await cookies()
+
+      // A browser can hold the partitioned and unpartitioned draft-mode jars
+      // at once, e.g. a partitioned bypass cookie left by an earlier deployment
+      // next to the unpartitioned one written since. Next.js reads the last
+      // value and first-wins parsers (the edge cache) read the first, so the
+      // edge can serve the static prerender while the route enables draft mode.
+      // Expire the unpartitioned copies in one hop and let the next request
+      // start from a single jar. Next.js keys cookies by name, so this can't be
+      // combined with the partitioned writes below. The repair runs once per
+      // flow, so a browser that keeps both jars still falls through.
+      const bypassCookieCount =
+        (request.headers.get('cookie') ?? '').match(/(?:^|;\s*)__prerender_bypass=/g)?.length ?? 0
+      if (
+        crossSiteIframe &&
+        bypassCookieCount > 1 &&
+        !url.searchParams.has(splitJarRepairSearchParam)
+      ) {
+        for (const name of ['__prerender_bypass', perspectiveCookieName, variantCookieName]) {
+          cookieStore.delete({
+            name,
+            httpOnly: true,
+            path: '/',
+            secure: isSecure,
+            sameSite: isSecure ? 'none' : 'lax',
+            partitioned: false,
+          })
+        }
+        url.searchParams.set(splitJarRepairSearchParam, '1')
+        redirect(`${url.pathname}${url.search}`)
+      }
+
       // Let's enable draft mode if it's not already enabled
       if (!draftModeStore.isEnabled) {
         draftModeStore.enable()
       }
-
-      // Override cookie header for draft mode for usage in live-preview
-      // https://github.com/vercel/next.js/issues/49927
-      const cookieStore = await cookies()
 
       // Safari blocks unpartitioned third-party cookies. When the enable route is
       // hit from a cross-site iframe (Presentation), opt into CHIPS so the cookies
