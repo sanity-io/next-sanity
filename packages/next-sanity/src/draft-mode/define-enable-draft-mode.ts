@@ -167,18 +167,9 @@ export function defineEnableDraftMode(options: DefineEnableDraftModeOptions): En
       // matches the partitioned flag. Unupgraded Studios' Open preview must go
       // through `previewMode.enable` instead.
       // https://github.com/sanity-io/sanity/issues/12806
-      // Two `__prerender_bypass` cookies in the request mean the partitioned and
-      // unpartitioned jars are both being sent, and a stale partitioned copy
-      // (for example left behind by 13.5.1) makes first-wins cookie parsers at
-      // the edge disagree with Next.js, which reads the last one. That is not an
-      // established unpartitioned session: rewrite the partitioned copy instead.
-      const hasConflictingBypassCookies =
-        (request.headers.get('cookie')?.match(/(?:^|;\s*)__prerender_bypass=/g)?.length ?? 0) > 1
       const useUnpartitionedStorageAccess =
         storageAccess === 'active' &&
-        (hasBypassCookie
-          ? !cookieStore.has(partitionedCookieName) && !hasConflictingBypassCookies
-          : isProbe)
+        (hasBypassCookie ? !cookieStore.has(partitionedCookieName) : isProbe)
       const partitioned = crossSiteIframe && !useUnpartitionedStorageAccess
 
       const cookie = cookieStore.get('__prerender_bypass')!
