@@ -43,7 +43,7 @@ if (!packageSpec) {
 
 const originalConfig = readFileSync(workspaceConfigPath, 'utf8')
 const selectedConfig = originalConfig.replace(
-  /^  sanity: 'catalog:'$/m,
+  /^  sanity: next$/m,
   `  sanity: '${packageSpec.replaceAll("'", "''")}'`,
 )
 
