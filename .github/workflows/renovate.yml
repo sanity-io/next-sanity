@@ -1,7 +1,8 @@
 name: Add changeset to Renovate updates
 
 on:
-  pull_request_target:
+  # renovate[bot] pushes branches to this repo, so `pull_request` is enough
+  pull_request:
     types: [opened, synchronize]
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
