@@ -29,7 +29,7 @@ The all-in-one [Sanity][sanity] toolkit for production-grade content-editable Ne
 Instantly create a new free Sanity project – or link to an existing one – from the command line and connect it to your Next.js application by the following terminal command _in your Next.js project folder_:
 
 ```bash
-npx sanity@latest init
+npm create sanity@latest
 ```
 
 If you do not yet have a Sanity account you will be prompted to create one. This command will create the basic utilities required to query content from Sanity, and optionally embed Sanity Studio — a configurable content management system — at a route in your Next.js application. See the [Embedded Sanity Studio][embedded-studio] guide.
