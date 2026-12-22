@@ -17,7 +17,7 @@ test(`exports snapshot for the ${JSON.stringify(env)} condition`, {timeout: 15_0
 
   expect(yaml.dump(manifest.exports, {sortKeys: (a, b) => a.localeCompare(b)}))
     .toMatchInlineSnapshot(`
-      ".:
+      "'.':
         createClient: function
         createDataAttribute: function
         defaultComponents: object
