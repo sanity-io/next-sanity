@@ -81,7 +81,7 @@ Use the pre-installed nvm Node (v22.22.2) for any build/dev/test work by prepend
 export PATH="$HOME/.nvm/versions/node/v22.22.2/bin:$PATH"
 ```
 
-`nvm use` alone is not enough because `/exec-daemon` sits ahead of nvm's shims in `PATH`. This nvm node also bundles a pnpm, but the repo pins pnpm 12 via `packageManager`. Activate that version with Corepack (`corepack enable && corepack prepare`) after prepending nvm. `pnpm install` itself works on the default node; only building/running needs the newer node. `pnpm test:e2e` (the Vitest browser project plus the draft mode fixture) needs Chromium: `pnpm playwright install chromium`. Turbo fails to spawn tasks on this VM with `Exec format error` (this affects `pnpm build` and `pnpm test:e2e`), so run the steps directly: `pnpm --filter next-sanity build`, then `pnpm -r --workspace-concurrency=1 run test:e2e`.
+`nvm use` alone is not enough because `/exec-daemon` sits ahead of nvm's shims in `PATH`. This nvm node also bundles a pnpm, but the repo pins pnpm 12 via `packageManager`. Activate that version with Corepack (`corepack enable && corepack prepare`) after prepending nvm. `pnpm install` itself works on the default node; only building/running needs the newer node. `apps/studio` needs Node >= 24.11 (`@sanity/themer`), so use the nvm Node 24 (`$HOME/.nvm/versions/node/v24.19.0/bin`) when working on the Studio. `pnpm test:e2e` (the Vitest browser project plus the draft mode fixture) needs Chromium: `pnpm playwright install chromium`. Turbo fails to spawn tasks on this VM with `Exec format error` (this affects `pnpm build` and `pnpm test:e2e`), so run the steps directly: `pnpm --filter next-sanity build`, then `pnpm -r --workspace-concurrency=1 run test:e2e`.
 
 ### Demo app env
 
