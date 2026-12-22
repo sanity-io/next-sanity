@@ -159,6 +159,81 @@ export type Slug = {
   source?: string
 }
 
+export type SanityReleaseMetadata = {
+  _type: 'sanity.releaseMetadata'
+  title?: string
+  description?: string
+  releaseType?: 'asap' | 'scheduled' | 'undecided'
+  intendedPublishAt?: string
+  cardinality?: 'many' | 'one'
+}
+
+export type SystemRelease = {
+  _id: string
+  _type: 'system.release'
+  _createdAt: string
+  _updatedAt: string
+  _rev: string
+  name?: string
+  state?:
+    | 'active'
+    | 'archiving'
+    | 'unarchiving'
+    | 'archived'
+    | 'published'
+    | 'publishing'
+    | 'scheduled'
+    | 'scheduling'
+  error?: {
+    message?: string
+  }
+  publishAt?: string
+  publishedAt?: string
+  metadata?: SanityReleaseMetadata
+  finalDocumentStates?: Array<{
+    id?: string
+    _key: string
+  }>
+  userId?: string
+}
+
+export type SanityVariantMetadata = {
+  _type: 'sanity.variantMetadata'
+  title?: string
+  description?: Array<{
+    children?: Array<{
+      marks?: Array<string>
+      text?: string
+      _type: 'span'
+      _key: string
+    }>
+    style?: 'normal'
+    listItem?: never
+    markDefs?: null
+    level?: number
+    _type: 'block'
+    _key: string
+  }>
+  type?: string
+}
+
+export type SystemVariant = {
+  _id: string
+  _type: 'system.variant'
+  _createdAt: string
+  _updatedAt: string
+  _rev: string
+  name?: string
+  conditions?: Array<{
+    name?: string
+    value?: string
+    _type: 'condition'
+    _key: string
+  }>
+  priority?: number
+  metadata?: SanityVariantMetadata
+}
+
 export type SanityAssistInstructionTask = {
   _type: 'sanity.assist.instructionTask'
   path?: string
@@ -404,6 +479,10 @@ export type AllSanitySchemaTypes =
   | SanityImageHotspot
   | Author
   | Slug
+  | SanityReleaseMetadata
+  | SystemRelease
+  | SanityVariantMetadata
+  | SystemVariant
   | SanityAssistInstructionTask
   | SanityAssistTaskStatus
   | SanityAssistSchemaTypeAnnotations
