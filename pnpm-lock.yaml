@@ -185,8 +185,8 @@ settings:
 catalogs:
   default:
     '@sanity/client':
-      specifier: ^7.28.0
-      version: 7.28.0
+      specifier: ^8.18.0
+      version: 8.18.0
     '@sanity/image-url':
       specifier: ^2.2.0
       version: 2.2.0
@@ -259,7 +259,7 @@ importers:
     dependencies:
       '@sanity/client':
         specifier: 'catalog:'
-        version: 7.28.0
+        version: 8.18.0(vitest@5.1.2)
       '@vercel/related-projects':
         specifier: 'catalog:'
         version: 1.1.4
@@ -400,7 +400,7 @@ importers:
     dependencies:
       '@sanity/client':
         specifier: 'catalog:'
-        version: 7.28.0
+        version: 8.18.0(vitest@5.1.2)
       '@sanity/comlink':
         specifier: ^4.1.2
         version: 4.1.2
@@ -510,8 +510,8 @@ importers:
         specifier: ^7.0.1
         version: 7.0.1(react@19.3.1)
       '@sanity/client':
-        specifier: ^7.28.0
-        version: 7.28.0
+        specifier: ^8.18.0
+        version: 8.18.0(vitest@5.1.2)
       '@sanity/generate-help-url':
         specifier: ^4.0.0
         version: 4.0.0
@@ -520,10 +520,10 @@ importers:
         version: 2.2.0
       '@sanity/preview-url-secret':
         specifier: ^4.1.5
-        version: 4.1.5(@sanity/client@7.28.0)
+        version: 4.1.5(@sanity/client@8.18.0)
       '@sanity/visual-editing':
         specifier: ^6.3.0
-        version: 6.3.0(@sanity/client@7.28.0)(@types/react@19.3.4)(next@16.6.0-canary.30)(react-dom@19.3.1)(react@19.3.1)(styled-components@6.7.0)(typescript@7.0.2)(vitest@5.1.2)
+        version: 6.3.0(@sanity/client@8.18.0)(@types/react@19.3.4)(next@16.6.0-canary.30)(react-dom@19.3.1)(react@19.3.1)(styled-components@6.7.0)(typescript@7.0.2)(vitest@5.1.2)
       '@sanity/webhook':
         specifier: ^4.0.4
         version: 4.0.4
@@ -15254,11 +15254,6 @@ snapshots:
       - '@sanity/types'
       - vitest
 
-  '@sanity/preview-url-secret@4.1.5(@sanity/client@7.28.0)':
-    dependencies:
-      '@sanity/client': 7.28.0
-      '@sanity/uuid': 3.0.3
-
   '@sanity/preview-url-secret@4.1.5(@sanity/client@8.18.0)':
     dependencies:
       '@sanity/client': 8.18.0(vitest@5.1.2)
@@ -15695,20 +15690,14 @@ snapshots:
       - styled-components
       - vitest
 
-  '@sanity/visual-editing-csm@3.0.19(@sanity/client@7.28.0)(@sanity/types@6.28.2)(typescript@7.0.2)':
+  '@sanity/visual-editing-csm@3.0.19(@sanity/client@8.18.0)(@sanity/types@6.28.2)(typescript@7.0.2)':
     dependencies:
-      '@sanity/client': 7.28.0
-      '@sanity/visual-editing-types': 2.1.1(@sanity/client@7.28.0)(@sanity/types@6.28.2)
+      '@sanity/client': 8.18.0(vitest@5.1.2)
+      '@sanity/visual-editing-types': 2.1.1(@sanity/client@8.18.0)(@sanity/types@6.28.2)
       valibot: 1.6.0(typescript@7.0.2)
     transitivePeerDependencies:
       - '@sanity/types'
       - typescript
-
-  '@sanity/visual-editing-types@2.1.1(@sanity/client@7.28.0)(@sanity/types@6.28.2)':
-    dependencies:
-      '@sanity/client': 7.28.0
-    optionalDependencies:
-      '@sanity/types': 6.28.2(@types/react@19.3.4)(vitest@5.1.2)
 
   '@sanity/visual-editing-types@2.1.1(@sanity/client@8.18.0)(@sanity/types@6.28.2)':
     dependencies:
@@ -15722,17 +15711,17 @@ snapshots:
     optionalDependencies:
       '@sanity/types': 7.2.0-next.58(@types/react@19.3.4)(vitest@5.1.2)
 
-  '@sanity/visual-editing@6.3.0(@sanity/client@7.28.0)(@types/react@19.3.4)(next@16.6.0-canary.30)(react-dom@19.3.1)(react@19.3.1)(styled-components@6.7.0)(typescript@7.0.2)(vitest@5.1.2)':
+  '@sanity/visual-editing@6.3.0(@sanity/client@8.18.0)(@types/react@19.3.4)(next@16.6.0-canary.30)(react-dom@19.3.1)(react@19.3.1)(styled-components@6.7.0)(typescript@7.0.2)(vitest@5.1.2)':
     dependencies:
       '@sanity/comlink': 4.1.2
       '@sanity/icons': 5.4.1(react@19.3.1)
       '@sanity/mutate': 0.18.4(vitest@5.1.2)(xstate@5.33.5)
       '@sanity/presentation-comlink': 2.2.6(@sanity/types@6.28.2)(vitest@5.1.2)
-      '@sanity/preview-url-secret': 4.1.5(@sanity/client@7.28.0)
+      '@sanity/preview-url-secret': 4.1.5(@sanity/client@8.18.0)
       '@sanity/types': 6.28.2(@types/react@19.3.4)(vitest@5.1.2)
       '@sanity/ui': 4.4.17(react-dom@19.3.1)(react@19.3.1)(styled-components@6.7.0)
-      '@sanity/visual-editing-csm': 3.0.19(@sanity/client@7.28.0)(@sanity/types@6.28.2)(typescript@7.0.2)
-      '@sanity/visual-editing-types': 2.1.1(@sanity/client@7.28.0)(@sanity/types@6.28.2)
+      '@sanity/visual-editing-csm': 3.0.19(@sanity/client@8.18.0)(@sanity/types@6.28.2)(typescript@7.0.2)
+      '@sanity/visual-editing-types': 2.1.1(@sanity/client@8.18.0)(@sanity/types@6.28.2)
       '@vercel/stega': 1.1.0
       dequal: 2.0.3
       lodash-es: 4.18.1
@@ -15744,7 +15733,7 @@ snapshots:
       styled-components: 6.7.0(react-dom@19.3.1)(react@19.3.1)
       xstate: 5.33.5
     optionalDependencies:
-      '@sanity/client': 7.28.0
+      '@sanity/client': 8.18.0(vitest@5.1.2)
       next: 16.6.0-canary.30(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(react-dom@19.3.1)(react@19.3.1)
     transitivePeerDependencies:
       - '@types/react'
