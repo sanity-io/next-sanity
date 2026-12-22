@@ -362,8 +362,8 @@ importers:
   apps/studio:
     dependencies:
       '@sanity/assist':
-        specifier: ^6.3.2
-        version: 6.3.2(@types/react@19.3.4)(react-dom@19.3.1)(react@19.3.1)(sanity@6.28.2)(styled-components@6.7.0)(vitest@5.1.2)
+        specifier: ^7.0.3
+        version: 7.0.3(@types/react@19.3.4)(react-dom@19.3.1)(react@19.3.1)(sanity@6.28.2)(styled-components@6.7.0)(vitest@5.1.2)
       '@sanity/themer':
         specifier: 'catalog:'
         version: 0.11.1(@types/react@19.3.4)(react-dom@19.3.1)(react@19.3.1)(sanity@6.28.2)(styled-components@6.7.0)(typescript@7.0.2)
@@ -4376,14 +4376,14 @@ packages:
     resolution: {integrity: sha512-dlEmALjQ5iyQG0O8ZVmkkE3wUYCKfRmiyMvuuGN5SF9buAHxmseBOKJ/Iy2DU/8ef70mtUXlzeCRSlTN/nmZsg==}
     engines: {node: '>=18'}
 
-  '@sanity/assist@6.3.2':
-    resolution: {integrity: sha512-+Ple3fZglu7ZIAdCDMCDyqcqG1bbKPjmgaOl6DjulRiHkj4ai4UDl81jU4XJ0FuctDGOju/2/Md7VG+aAkOjUw==}
-    engines: {node: '>=20.19 <22 || >=22.12'}
+  '@sanity/assist@7.0.3':
+    resolution: {integrity: sha512-WHGJVrSr4ht80VzZ4b1ma4yTKuLpwYhhwGzZ3tHq7Qnvg2bwA9nV5y/Zm9sOJbZgB/CFQVSQjEKEeOykQwWl1A==}
+    engines: {node: '>=22.12'}
     peerDependencies:
       react: ^19.3.1
       react-dom: ^19.3.1
       sanity: 6.28.2
-      styled-components: ^6.1
+      styled-components: ^6.1.15
 
   '@sanity/bifur-client@2.0.2':
     resolution: {integrity: sha512-TL37rSZLXAcjGCAVuGXXatvFhfwLaGlxKK5ghBdQJ0ZvilmXt2AYSp/ww3/AhWH3/9afayaJ/mFs3d1fl1UWwg==}
@@ -14264,12 +14264,13 @@ snapshots:
 
   '@sanity/asset-utils@2.3.0': {}
 
-  '@sanity/assist@6.3.2(@types/react@19.3.4)(react-dom@19.3.1)(react@19.3.1)(sanity@6.28.2)(styled-components@6.7.0)(vitest@5.1.2)':
+  '@sanity/assist@7.0.3(@types/react@19.3.4)(react-dom@19.3.1)(react@19.3.1)(sanity@6.28.2)(styled-components@6.7.0)(vitest@5.1.2)':
     dependencies:
       '@portabletext/types': 4.0.3
       '@sanity/client': 8.18.0(vitest@5.1.2)
       '@sanity/color': 3.0.9
       '@sanity/icons': 5.4.1(react@19.3.1)
+      '@sanity/id-utils': 2.0.0
       '@sanity/mutator': 6.28.2(@types/react@19.3.4)(vitest@5.1.2)
       '@sanity/types': 6.28.2(@types/react@19.3.4)(vitest@5.1.2)
       '@sanity/ui': 4.4.17(react-dom@19.3.1)(react@19.3.1)(styled-components@6.7.0)
