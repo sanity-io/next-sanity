@@ -1,5 +1,17 @@
 # next-sanity
 
+## 13.5.3
+
+### Patch Changes
+
+- [#4053](https://github.com/sanity-io/next-sanity/pull/4053) [`7c048bd`](https://github.com/sanity-io/next-sanity/commit/7c048bdf6bf1ce17cd111be11cbef823cbda696a) Thanks [@stipsan](https://github.com/stipsan)! - fix(deps): update `@sanity/visual-editing` to `^6.2.3` and `groq` to `^6.28.2`
+
+- [#4026](https://github.com/sanity-io/next-sanity/pull/4026) [`0bcab7c`](https://github.com/sanity-io/next-sanity/commit/0bcab7cbf72ae37c78a15da25164650e48ec465e) Thanks [@stipsan](https://github.com/stipsan)! - fix: keep Presentation draft-mode cookies partitioned when `Sec-Fetch-Storage-Access: active` is sent by default
+  
+  Chrome sends `Sec-Fetch-Storage-Access: active` on cross-site iframe requests whenever third-party cookies are allowed. `defineEnableDraftMode` previously dropped the `Partitioned` attribute whenever that header was `active`, switching to unpartitioned cookies on the first attempt and leaving any stale partitioned `__prerender_bypass` cookie in place alongside the new unpartitioned one.
+  
+  `defineEnableDraftMode` now keeps CHIPS `Partitioned` cookies as the default and only switches to the unpartitioned jar after a probe confirms partitioned cookies were rejected (or when continuing a session already using the unpartitioned jar).
+
 ## 13.5.2
 
 ### Patch Changes
