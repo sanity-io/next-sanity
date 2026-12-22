@@ -528,8 +528,8 @@ importers:
         specifier: ^4.0.4
         version: 4.0.4
       groq:
-        specifier: ^6.28.2
-        version: 6.28.2
+        specifier: ^7.1.0
+        version: 7.1.0
       history:
         specifier: ^5.3.0
         version: 5.3.0
@@ -7209,6 +7209,10 @@ packages:
   groq@6.28.2:
     resolution: {integrity: sha512-7LTclzVCCL7BsnN4p5b0YuoXKrm8ACBHSNqMJ96jJ9Kd9ONjS/OB6XnNGCZ3p4hUNeRImbSpWhwMfll1pyfvhQ==}
     engines: {node: '>=22.12'}
+
+  groq@7.1.0:
+    resolution: {integrity: sha512-6A0/9rTCytITFIsig8Q7GmV8fXKwjcN7rYTP8A7jmC4n2YGn5DiErdxEwLmGIKcMGWjnzXvlWmHDI6eCzXuD2w==}
+    engines: {node: '>=22.21'}
 
   groqd@1.7.1:
     resolution: {integrity: sha512-gcm9ccjEEDwD1pn+NS3NzZb4Bc4QrV+PhmvuP63cT1ixIFWnWiFgeauByqkCHmjuZ7QtD/gNWIYFM8tQhPPqiQ==}
@@ -18201,6 +18205,8 @@ snapshots:
       obug: 2.2.1
 
   groq@6.28.2: {}
+
+  groq@7.1.0: {}
 
   groqd@1.7.1:
     dependencies:
