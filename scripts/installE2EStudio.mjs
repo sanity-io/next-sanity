@@ -37,13 +37,20 @@ function removeStaleStudioBuilds() {
 if (!packageSpec) {
   throw new Error(
     'Pass the Studio package version or pkg.pr.new URL, for example: ' +
-      'pnpm test:e2e:install-studio 6.12.0',
+      'pnpm test:e2e:install-studio 7.1.0',
+  )
+}
+
+const major = /^[~^]?(\d+)(?:\.|$)/.exec(packageSpec)?.[1]
+if (major && Number(major) < 7) {
+  throw new Error(
+    `Studio v${major} is not supported, the plugins in apps/studio require Studio v7 or later`,
   )
 }
 
 const originalConfig = readFileSync(workspaceConfigPath, 'utf8')
 const selectedConfig = originalConfig.replace(
-  /^  sanity: 'catalog:'$/m,
+  /^  sanity: next$/m,
   `  sanity: '${packageSpec.replaceAll("'", "''")}'`,
 )
 
@@ -59,10 +66,16 @@ if (!pnpmCli) {
 try {
   writeFileSync(workspaceConfigPath, selectedConfig)
   removeStaleStudioBuilds()
-  const result = spawnSync(process.execPath, [pnpmCli, 'install', '--lockfile=false', '--force'], {
+  const installArgs = ['install', '--lockfile=false', '--force']
+  // pnpm 12 ships as a native binary, which Node.js can't run as a script.
+  const [command, args] = /\.[cm]?js$/.test(pnpmCli)
+    ? [process.execPath, [pnpmCli, ...installArgs]]
+    : [pnpmCli, installArgs]
+  const result = spawnSync(command, args, {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     stdio: 'inherit',
   })
+  if (result.error) throw result.error
   if (result.status !== 0) {
     throw new Error(`pnpm install exited with status ${result.status}`)
   }

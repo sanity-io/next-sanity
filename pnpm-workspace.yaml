@@ -19,9 +19,9 @@ catalog:
   '@next/env': 16.6.0-canary.30
   '@sanity/client': ^7.28.0
   '@sanity/image-url': ^2.2.0
-  '@sanity/themer': ^0.11.1
+  '@sanity/themer': ^2.0.2
   '@sanity/tsconfig': ^2.2.1
-  '@sanity/vision': 6.28.2
+  '@sanity/vision': 7.1.0
   '@types/node': ^24.19.5
   '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
@@ -30,7 +30,7 @@ catalog:
   next: 16.6.0-canary.30
   react: ^19.3.1
   react-dom: ^19.3.1
-  sanity: 6.28.2
+  sanity: 7.1.0
   styled-components: ^6.7.0
   typescript: 7.0.2
 
@@ -46,8 +46,8 @@ overrides:
   react: 'catalog:'
   react-dom: 'catalog:'
   # scripts/installE2EStudio.mjs temporarily replaces this to install a selected E2E Studio build.
-  sanity: 'catalog:'
-  '@sanity/vision': 'catalog:'
+  sanity: next
+  '@sanity/vision': next
 
 peerDependencyRules:
   allowAny:
