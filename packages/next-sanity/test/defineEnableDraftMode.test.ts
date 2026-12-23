@@ -750,6 +750,54 @@ describe('perspectiveChangeAction', () => {
     })
     expect(refreshMock).toHaveBeenCalledOnce()
   })
+
+  test.each(['production', 'development'])(
+    'skips when the perspective is unchanged in %s',
+    async (nodeEnv) => {
+      vi.stubEnv('NODE_ENV', nodeEnv)
+      const consoleDebug = vi.spyOn(console, 'debug').mockImplementation(() => {})
+      perspectiveCookieValue = 'drafts'
+      hasPartitionedFlag = true
+      const {perspectiveChangeAction} = await import('../src/visual-editing/server-actions')
+
+      await perspectiveChangeAction('drafts')
+
+      expect(cookieSet).not.toHaveBeenCalled()
+      expect(cookieDelete).not.toHaveBeenCalled()
+      expect(refreshMock).not.toHaveBeenCalled()
+      expect(consoleDebug).toHaveBeenCalledTimes(nodeEnv === 'production' ? 0 : 1)
+      consoleDebug.mockRestore()
+    },
+  )
+
+  test('skips when a stacked perspective is unchanged', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    perspectiveCookieValue = 'rABC123,drafts'
+    const {perspectiveChangeAction} = await import('../src/visual-editing/server-actions')
+
+    await perspectiveChangeAction(['rABC123', 'drafts'])
+
+    expect(cookieSet).not.toHaveBeenCalled()
+    expect(refreshMock).not.toHaveBeenCalled()
+  })
+
+  test.each(['production', 'development'])(
+    'updates the cookie and refreshes when the perspective changes in %s',
+    async (nodeEnv) => {
+      vi.stubEnv('NODE_ENV', nodeEnv)
+      perspectiveCookieValue = 'drafts'
+      const {perspectiveChangeAction} = await import('../src/visual-editing/server-actions')
+
+      await perspectiveChangeAction('published')
+
+      expect(cookieSet).toHaveBeenCalledExactlyOnceWith(
+        perspectiveCookieName,
+        'published',
+        expect.objectContaining({path: '/'}),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
+    },
+  )
 })
 
 describe('variantChangeAction', () => {
@@ -818,18 +866,42 @@ describe('variantChangeAction', () => {
     expect(refreshMock).not.toHaveBeenCalled()
   })
 
-  test('skips when the variant is unchanged outside production', async () => {
-    vi.stubEnv('NODE_ENV', 'development')
-    const consoleDebug = vi.spyOn(console, 'debug').mockImplementation(() => {})
-    variantCookieValue = 'Ab12cd34'
-    const {variantChangeAction} = await import('../src/visual-editing/server-actions')
+  test.each(['production', 'development'])(
+    'skips when the variant is unchanged in %s',
+    async (nodeEnv) => {
+      vi.stubEnv('NODE_ENV', nodeEnv)
+      const consoleDebug = vi.spyOn(console, 'debug').mockImplementation(() => {})
+      variantCookieValue = 'Ab12cd34'
+      hasPartitionedFlag = true
+      const {variantChangeAction} = await import('../src/visual-editing/server-actions')
 
-    await variantChangeAction('Ab12cd34')
+      await variantChangeAction('Ab12cd34')
 
-    expect(cookieSet).not.toHaveBeenCalled()
-    expect(refreshMock).not.toHaveBeenCalled()
-    consoleDebug.mockRestore()
-  })
+      expect(cookieSet).not.toHaveBeenCalled()
+      expect(cookieDelete).not.toHaveBeenCalled()
+      expect(refreshMock).not.toHaveBeenCalled()
+      expect(consoleDebug).toHaveBeenCalledTimes(nodeEnv === 'production' ? 0 : 1)
+      consoleDebug.mockRestore()
+    },
+  )
+
+  test.each(['production', 'development'])(
+    'updates the cookie and refreshes when the variant changes in %s',
+    async (nodeEnv) => {
+      vi.stubEnv('NODE_ENV', nodeEnv)
+      variantCookieValue = 'Ab12cd34'
+      const {variantChangeAction} = await import('../src/visual-editing/server-actions')
+
+      await variantChangeAction('Ef56gh78')
+
+      expect(cookieSet).toHaveBeenCalledExactlyOnceWith(
+        variantCookieName,
+        'Ef56gh78',
+        expect.objectContaining({path: '/'}),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
+    },
+  )
 
   test('ignores invalid variants', async () => {
     vi.stubEnv('NODE_ENV', 'production')

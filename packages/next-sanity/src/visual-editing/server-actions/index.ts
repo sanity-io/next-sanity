@@ -25,12 +25,11 @@ export async function perspectiveChangeAction(perspective: ClientPerspective): P
     ? sanitizedPerspective.join(',')
     : sanitizedPerspective
   const jar = await cookies()
-  if (
-    nextPerspective === jar.get(perspectiveCookieName)?.value &&
-    process.env.NODE_ENV !== 'production'
-  ) {
-    // oxlint-disable-next-line no-console
-    console.debug('perspectiveChangeAction', 'Perspective is the same, skipping', nextPerspective)
+  if (nextPerspective === jar.get(perspectiveCookieName)?.value) {
+    if (process.env.NODE_ENV !== 'production') {
+      // oxlint-disable-next-line no-console
+      console.debug('perspectiveChangeAction', 'Perspective is the same, skipping', nextPerspective)
+    }
     return
   }
   // Mirror the CHIPS partitioning decision from defineEnableDraftMode. Server
@@ -74,9 +73,11 @@ export async function variantChangeAction(variant: string | undefined): Promise<
     return
   }
 
-  if (sanitizedVariant === currentVariant && process.env.NODE_ENV !== 'production') {
-    // oxlint-disable-next-line no-console
-    console.debug('variantChangeAction', 'Variant is the same, skipping', sanitizedVariant)
+  if (sanitizedVariant === currentVariant) {
+    if (process.env.NODE_ENV !== 'production') {
+      // oxlint-disable-next-line no-console
+      console.debug('variantChangeAction', 'Variant is the same, skipping', sanitizedVariant)
+    }
     return
   }
   // Mirror the CHIPS partitioning decision from defineEnableDraftMode. Server
