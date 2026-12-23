@@ -1,5 +1,11 @@
 # next-sanity
 
+## 13.6.1
+
+### Patch Changes
+
+- [#4061](https://github.com/sanity-io/next-sanity/pull/4061) [`bde624a`](https://github.com/sanity-io/next-sanity/commit/bde624a4ec0103378c6b6ef0fa53eb3694a9f908) Thanks [@stipsan](https://github.com/stipsan)! - fix(visual-editing): skip redundant cookie writes and refreshes in production when the Presentation perspective or variant is unchanged
+
 ## 13.6.0
 
 ### Minor Changes
