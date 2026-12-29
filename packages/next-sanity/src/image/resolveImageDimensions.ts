@@ -20,11 +20,27 @@ function parsePositiveInt(value: string | null | undefined): number | undefined 
 }
 
 /**
+ * Whether the CDN turns the image on its side: `or=90` and `or=270` swap the
+ * width and height of what it serves.
+ */
+export function isQuarterTurn(srcUrl: URL): boolean {
+  const orientation = srcUrl.searchParams.get('or')
+  return orientation === '90' || orientation === '270'
+}
+
+/**
  * The intrinsic dimensions of the image a Sanity CDN URL points at: the
  * `rect` crop region when present (what the CDN will actually serve),
- * otherwise the original dimensions encoded in the asset filename.
+ * otherwise the original dimensions encoded in the asset filename. Swapped
+ * when `or` turns the image on its side.
  */
-function intrinsicDimensionsOf(srcUrl: URL): {width: number; height: number} | undefined {
+export function intrinsicDimensionsOf(srcUrl: URL): {width: number; height: number} | undefined {
+  const source = sourceDimensionsOf(srcUrl)
+  if (source && isQuarterTurn(srcUrl)) return {width: source.height, height: source.width}
+  return source
+}
+
+function sourceDimensionsOf(srcUrl: URL): {width: number; height: number} | undefined {
   const rect = srcUrl.searchParams.get('rect')?.split(',')
   if (rect?.length === 4) {
     const width = parsePositiveInt(rect[2])
@@ -49,7 +65,8 @@ function intrinsicDimensionsOf(srcUrl: URL): {width: number; height: number} | u
  * 3. Derived from the image's intrinsic aspect ratio, when only one dimension
  *    is known.
  * 4. The intrinsic dimensions: the `rect` crop region when present, otherwise
- *    the original dimensions Sanity encodes in the asset filename.
+ *    the original dimensions Sanity encodes in the asset filename. Swapped
+ *    when the `or` param is `90` or `270`.
  *
  * `fill` images have no display dimensions, so resolution is skipped.
  */

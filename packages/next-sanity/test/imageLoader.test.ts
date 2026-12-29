@@ -1,6 +1,6 @@
 import {vercelStegaCombine} from '@vercel/stega'
 import {imageLoader} from 'next-sanity/image'
-import {expect, test} from 'vitest'
+import {describe, expect, test} from 'vitest'
 
 test('adds basic width and format parameters', () => {
   const result = imageLoader({
@@ -194,4 +194,37 @@ test('strips stega-encoded metadata from the src', () => {
   })
 
   expect(result).toBe(`${src}?auto=format&fit=max&w=800`)
+})
+
+describe('quarter turns', () => {
+  const src = 'https://cdn.sanity.io/images/project/dataset/image-1000x2000.jpg'
+  const boxOf = (params: string) => {
+    const {searchParams} = new URL(imageLoader({src: src + params, width: 800, quality: undefined}))
+    return `${searchParams.get('w')}x${searchParams.get('h')} ${searchParams.get('fit')}`
+  }
+
+  test('requests the unrotated box when it shows the whole image', () => {
+    expect(boxOf('?w=2000&h=1000&or=90')).toBe('400x800 max')
+    expect(boxOf('?w=2000&h=1000&or=270')).toBe('400x800 max')
+    expect(boxOf('?w=333&h=167&or=90')).toBe('401x800 max')
+  })
+
+  test('keeps cropping to a box with another aspect ratio', () => {
+    expect(boxOf('?w=500&h=500&or=90')).toBe('800x800 min')
+    expect(boxOf('?w=1000&h=2000&or=90')).toBe('800x1600 min')
+  })
+
+  test('swaps the box for an explicit fit unless it crops after the rotation', () => {
+    expect(boxOf('?w=2000&h=1000&or=90&fit=max')).toBe('400x800 max')
+    expect(boxOf('?w=2000&h=1000&or=90&fit=scale')).toBe('400x800 scale')
+    expect(boxOf('?w=2000&h=1000&or=90&fit=min')).toBe('800x400 min')
+    expect(boxOf('?w=2000&h=1000&or=90&fit=crop')).toBe('800x400 crop')
+  })
+
+  test('leaves other orientations and unknown image sizes alone', () => {
+    expect(boxOf('?w=2000&h=1000&or=180')).toBe('800x400 min')
+    expect(boxOf('?or=90')).toBe('800xnull max')
+    const unknown = 'https://cdn.sanity.io/images/project/dataset/image.jpg?w=800&h=400&or=90'
+    expect(imageLoader({src: unknown, width: 800, quality: undefined})).toContain('fit=min')
+  })
 })

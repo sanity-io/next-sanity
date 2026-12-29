@@ -1111,6 +1111,26 @@ describe('queryParams', () => {
     expect(error).toBeInstanceOf(TypeError)
     expect(error).toMatchObject({message: expect.stringContaining('middle')})
   })
+
+  test('or=90 crops object sources to the box as it is before the rotation', async () => {
+    const {img} = await renderImage(
+      <Image
+        src={{asset: {_ref: 'image-qpquarterturn-2000x1000-jpg'}, hotspot: {x: 0.75, y: 0.5}}}
+        projectId={projectId}
+        dataset={dataset}
+        width={800}
+        height={200}
+        queryParams={{or: 90}}
+        alt=""
+      />,
+    )
+
+    expect(img.width).toBe('800')
+    expect(img.height).toBe('200')
+    const {rect, w, h, fit} = searchParamsOf(img.src)
+    expect({rect, fit}).toEqual({rect: '1375,0,250,1000', fit: 'max'})
+    expect(Number(h) / Number(w)).toBeCloseTo(4)
+  })
 })
 
 function builderUrl(
@@ -1238,6 +1258,47 @@ describe('intrinsic dimensions', () => {
 
     expect(img.width).toBe('100')
     expect(img.height).toBe('100')
+  })
+
+  test.for(['90', '270'])('or=%s swaps the intrinsic dimensions', async (or) => {
+    const src = sanityImageUrl(`quarter-turn-${or}-1000x2000.jpg`, `?or=${or}`)
+    const {img} = await renderImage(<Image src={src} alt="" />)
+
+    expect(img.width).toBe('2000')
+    expect(img.height).toBe('1000')
+    // The CDN sizes the image before rotating it, so the requested box is the
+    // unrotated one
+    expect(
+      parseSrcSet(img.srcset).map(
+        ({descriptor, params}) => `${params.w}x${params.h} ${params.fit} ${descriptor}`,
+      ),
+    ).toEqual(['1024x2048 max 1x', '1920x3840 max 2x'])
+  })
+
+  test.for(['0', '180'])('or=%s keeps the intrinsic dimensions', async (or) => {
+    const src = sanityImageUrl(`half-turn-${or}-1000x2000.jpg`, `?or=${or}`)
+    const {img} = await renderImage(<Image src={src} alt="" />)
+
+    expect(img.width).toBe('1000')
+    expect(img.height).toBe('2000')
+    expect(searchParamsOf(img.src)).toMatchObject({fit: 'min', w: '2048', h: '4096'})
+  })
+
+  test('a single dimension derives the other one from the rotated aspect ratio', async () => {
+    const src = sanityImageUrl('quarter-turn-derive-1000x2000.jpg', '?or=90')
+    const {img: fromWidth} = await renderImage(<Image src={src} width={800} alt="" />)
+    const {img: fromHeight} = await renderImage(<Image src={src} height={400} alt="" />)
+
+    expect([fromWidth.width, fromWidth.height]).toEqual(['800', '400'])
+    expect([fromHeight.width, fromHeight.height]).toEqual(['800', '400'])
+  })
+
+  test('or=90 swaps the dimensions of the rect crop region', async () => {
+    const src = sanityImageUrl('quarter-turn-rect-3000x3000.jpg', '?rect=0,0,500,1000&or=90')
+    const {img} = await renderImage(<Image src={src} alt="" />)
+
+    expect(img.width).toBe('1000')
+    expect(img.height).toBe('500')
   })
 
   test('inference is skipped for fill images', async () => {
