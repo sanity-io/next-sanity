@@ -214,9 +214,9 @@ describe('quarter turns', () => {
     expect(boxOf('?w=1000&h=2000&or=90')).toBe('800x1600 min')
   })
 
-  test('swaps the box for an explicit fit unless it crops after the rotation', () => {
-    expect(boxOf('?w=2000&h=1000&or=90&fit=max')).toBe('400x800 max')
-    expect(boxOf('?w=2000&h=1000&or=90&fit=scale')).toBe('400x800 scale')
+  test('reads the box as unrotated for an explicit fit unless it crops after the rotation', () => {
+    expect(boxOf('?w=1000&h=2000&or=90&fit=max')).toBe('400x800 max')
+    expect(boxOf('?w=1000&h=2000&or=90&fit=scale')).toBe('400x800 scale')
     expect(boxOf('?w=2000&h=1000&or=90&fit=min')).toBe('800x400 min')
     expect(boxOf('?w=2000&h=1000&or=90&fit=crop')).toBe('800x400 crop')
   })

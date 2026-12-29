@@ -3,7 +3,11 @@ import type {CropMode, FitMode, ImageUrlBuilder} from '@sanity/image-url'
 import NextImage, {type ImageProps as NextImageProps} from 'next/image'
 
 import {imageLoader} from './imageLoader'
-import {isQuarterTurn, resolveImageDimensions} from './resolveImageDimensions'
+import {
+  isQuarterTurn,
+  resolveImageDimensions,
+  resolveQuarterTurnBox,
+} from './resolveImageDimensions'
 import {imageBuilderFor, isSanityAssetId, type ImageSource} from './resolveImageSource'
 import {resolveFillStyle} from './resolveObjectPosition'
 
@@ -274,6 +278,9 @@ export function Image(props: ImageProps): React.JSX.Element {
   if (width) {
     srcUrl.searchParams.set('w', `${width}`)
   }
+  // Done here and not in the loader, which `next/image` skips for `unoptimized`.
+  // `fill` has no display box: `w` and `h` on its URL are already the CDN's.
+  if (!props.fill) resolveQuarterTurnBox(srcUrl)
 
   // Use the low-quality image preview from the image object for blur
   // placeholders, unless an explicit blurDataURL is provided. `metadata` is

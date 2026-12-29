@@ -34,7 +34,7 @@ export function isQuarterTurn(srcUrl: URL): boolean {
  * otherwise the original dimensions encoded in the asset filename. Swapped
  * when `or` turns the image on its side.
  */
-export function intrinsicDimensionsOf(srcUrl: URL): {width: number; height: number} | undefined {
+function intrinsicDimensionsOf(srcUrl: URL): {width: number; height: number} | undefined {
   const source = sourceDimensionsOf(srcUrl)
   if (source && isQuarterTurn(srcUrl)) return {width: source.height, height: source.width}
   return source
@@ -54,6 +54,51 @@ function sourceDimensionsOf(srcUrl: URL): {width: number; height: number} | unde
     if (width && height) return {width, height}
   }
   return undefined
+}
+
+/**
+ * Whether `fit` makes the CDN cut the image to the `w`x`h` box after it has
+ * applied `or`, on top of sizing it before.
+ */
+export function cropsAfterRotation(srcUrl: URL): boolean {
+  const fit = srcUrl.searchParams.get('fit')
+  return fit === 'min' || fit === 'crop'
+}
+
+/**
+ * Replaces the display box in `w` and `h` with the box to request from the CDN
+ * when `or` turns the image on its side. The CDN sizes the image before it
+ * turns it, so the box is swapped, unless `fit` also cuts to it afterwards.
+ *
+ * Without a `fit` the CDN cuts off part of a turned image, so one is always
+ * set: `max` when the box shows the whole image, `min` when it has to be cropped.
+ */
+export function resolveQuarterTurnBox(srcUrl: URL): void {
+  const {searchParams} = srcUrl
+  const width = searchParams.get('w')
+  const height = searchParams.get('h')
+  if (!width || !height || !isQuarterTurn(srcUrl)) return
+  if (!searchParams.has('fit')) {
+    searchParams.set('fit', showsWholeImage(srcUrl) ? 'max' : 'min')
+  }
+  if (cropsAfterRotation(srcUrl)) return
+  searchParams.set('w', height)
+  searchParams.set('h', width)
+}
+
+/**
+ * Whether the `w`x`h` box has the aspect ratio of the image as it is served,
+ * give or take a rounded pixel, so that nothing needs to be cropped.
+ */
+function showsWholeImage(url: URL): boolean {
+  const intrinsic = intrinsicDimensionsOf(url)
+  if (!intrinsic) return false
+  const width = Number(url.searchParams.get('w'))
+  const height = Number(url.searchParams.get('h'))
+  return (
+    Math.abs(width * intrinsic.height - height * intrinsic.width) <=
+    Math.max(width, height, intrinsic.width, intrinsic.height)
+  )
 }
 
 /**
