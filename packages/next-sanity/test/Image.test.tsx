@@ -1111,6 +1111,26 @@ describe('queryParams', () => {
     expect(error).toBeInstanceOf(TypeError)
     expect(error).toMatchObject({message: expect.stringContaining('middle')})
   })
+
+  test('or=90 crops object sources to the box as it is before the rotation', async () => {
+    const {img} = await renderImage(
+      <Image
+        src={{asset: {_ref: 'image-qpquarterturn-2000x1000-jpg'}, hotspot: {x: 0.75, y: 0.5}}}
+        projectId={projectId}
+        dataset={dataset}
+        width={800}
+        height={200}
+        queryParams={{or: 90}}
+        alt=""
+      />,
+    )
+
+    expect(img.width).toBe('800')
+    expect(img.height).toBe('200')
+    const {rect, w, h, fit} = searchParamsOf(img.src)
+    expect({rect, fit}).toEqual({rect: '1375,0,250,1000', fit: 'max'})
+    expect(Number(h) / Number(w)).toBeCloseTo(4)
+  })
 })
 
 function builderUrl(
@@ -1240,6 +1260,47 @@ describe('intrinsic dimensions', () => {
     expect(img.height).toBe('100')
   })
 
+  test.for(['90', '270'])('or=%s swaps the intrinsic dimensions', async (or) => {
+    const src = sanityImageUrl(`quarter-turn-${or}-1000x2000.jpg`, `?or=${or}`)
+    const {img} = await renderImage(<Image src={src} alt="" />)
+
+    expect(img.width).toBe('2000')
+    expect(img.height).toBe('1000')
+    // The CDN sizes the image before rotating it, so the requested box is the
+    // unrotated one
+    expect(
+      parseSrcSet(img.srcset).map(
+        ({descriptor, params}) => `${params.w}x${params.h} ${params.fit} ${descriptor}`,
+      ),
+    ).toEqual(['1024x2048 max 1x', '1920x3840 max 2x'])
+  })
+
+  test.for(['0', '180'])('or=%s keeps the intrinsic dimensions', async (or) => {
+    const src = sanityImageUrl(`half-turn-${or}-1000x2000.jpg`, `?or=${or}`)
+    const {img} = await renderImage(<Image src={src} alt="" />)
+
+    expect(img.width).toBe('1000')
+    expect(img.height).toBe('2000')
+    expect(searchParamsOf(img.src)).toMatchObject({fit: 'min', w: '2048', h: '4096'})
+  })
+
+  test('a single dimension derives the other one from the rotated aspect ratio', async () => {
+    const src = sanityImageUrl('quarter-turn-derive-1000x2000.jpg', '?or=90')
+    const {img: fromWidth} = await renderImage(<Image src={src} width={800} alt="" />)
+    const {img: fromHeight} = await renderImage(<Image src={src} height={400} alt="" />)
+
+    expect([fromWidth.width, fromWidth.height]).toEqual(['800', '400'])
+    expect([fromHeight.width, fromHeight.height]).toEqual(['800', '400'])
+  })
+
+  test('or=90 swaps the dimensions of the rect crop region', async () => {
+    const src = sanityImageUrl('quarter-turn-rect-3000x3000.jpg', '?rect=0,0,500,1000&or=90')
+    const {img} = await renderImage(<Image src={src} alt="" />)
+
+    expect(img.width).toBe('1000')
+    expect(img.height).toBe('500')
+  })
+
   test('inference is skipped for fill images', async () => {
     const src = sanityImageUrl('fill-skip-2000x1000.jpg')
     const {img} = await renderImage(<Image src={src} fill alt="" />)
@@ -1304,6 +1365,26 @@ describe('fill', () => {
       'object-position': 'top left',
     })
   })
+
+  test.for(['max', 'scale'])(
+    'keeps the ratio of the w and h on the URL with or=90 and fit=%s',
+    async (fit) => {
+      const src = sanityImageUrl(`fill-turn-${fit}-780x1170.jpg`, `?w=780&h=1170&fit=${fit}&or=90`)
+      const {img} = await renderImage(<Image src={src} fill alt="" />)
+      const {img: unoptimized} = await renderImage(<Image src={src} fill unoptimized alt="" />)
+
+      // The box is cut out before the rotation, so its height is the served width
+      expect(searchParamsOf(img.src)).toEqual({
+        auto: 'format',
+        fit,
+        or: '90',
+        w: '2560',
+        h: '3840',
+      })
+      expect(parseSrcSet(img.srcset).map(({params}) => Number(params.h))).toEqual(deviceSizes)
+      expect(unoptimized.src).toBe(src)
+    },
+  )
 })
 
 describe('fill hotspot object-position', () => {
@@ -2012,6 +2093,42 @@ describe('unoptimized', () => {
     // width/height props onto the URL
     expect(img.src).toBe(`${src}?h=400&w=800`)
     expect(img.loading).toBe('lazy')
+  })
+
+  test.for(['90', '270'])('or=%s requests the box as it is before the rotation', async (or) => {
+    const src = sanityImageUrl(`unoptimized-turn-${or}-1000x2000.jpg`, `?or=${or}`)
+    const {img: inferred} = await renderImage(<Image src={src} unoptimized alt="" />)
+    const {img: fromWidth} = await renderImage(<Image src={src} width={800} unoptimized alt="" />)
+    const {img: cropped} = await renderImage(
+      <Image src={src} width={500} height={500} unoptimized alt="" />,
+    )
+
+    expect([inferred.width, inferred.height]).toEqual(['2000', '1000'])
+    expect(searchParamsOf(inferred.src)).toEqual({or, w: '1000', h: '2000', fit: 'max'})
+    expect([fromWidth.width, fromWidth.height]).toEqual(['800', '400'])
+    expect(searchParamsOf(fromWidth.src)).toEqual({or, w: '400', h: '800', fit: 'max'})
+    expect(searchParamsOf(cropped.src)).toEqual({or, w: '500', h: '500', fit: 'min'})
+  })
+
+  test('or=90 swaps the box for an explicit fit unless it crops after the rotation', async () => {
+    const src = sanityImageUrl('unoptimized-turn-fit-1000x2000.jpg', '?or=90')
+    const boxFor = async (fit: string) => {
+      const {img} = await renderImage(<Image src={src} queryParams={{fit}} unoptimized alt="" />)
+      const {w, h} = searchParamsOf(img.src)
+      return `${w}x${h}`
+    }
+
+    expect(await boxFor('max')).toBe('1000x2000')
+    expect(await boxFor('scale')).toBe('1000x2000')
+    expect(await boxFor('min')).toBe('2000x1000')
+    expect(await boxFor('crop')).toBe('2000x1000')
+  })
+
+  test.for(['0', '180'])('or=%s leaves the src as it is', async (or) => {
+    const src = sanityImageUrl(`unoptimized-turn-${or}-1000x2000.jpg`, `?or=${or}`)
+    const {img} = await renderImage(<Image src={src} unoptimized alt="" />)
+
+    expect(img.src).toBe(`${src}&h=2000&w=1000`)
   })
 })
 

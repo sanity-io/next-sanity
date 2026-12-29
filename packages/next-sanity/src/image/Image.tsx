@@ -3,7 +3,11 @@ import type {CropMode, FitMode, ImageUrlBuilder} from '@sanity/image-url'
 import NextImage, {type ImageProps as NextImageProps} from 'next/image'
 
 import {imageLoader} from './imageLoader'
-import {resolveImageDimensions} from './resolveImageDimensions'
+import {
+  isQuarterTurn,
+  resolveImageDimensions,
+  resolveQuarterTurnBox,
+} from './resolveImageDimensions'
 import {imageBuilderFor, isSanityAssetId, type ImageSource} from './resolveImageSource'
 import {resolveFillStyle} from './resolveObjectPosition'
 
@@ -165,9 +169,10 @@ function applyQueryParams(
  * Unlike `next/image`, `width` and `height` are optional: when omitted they
  * are inferred, in order of precedence, from the URL's `w`/`h` params (e.g.
  * set by an `@sanity/image-url` builder), its `rect` crop param, or the
- * original dimensions Sanity encodes in every asset filename. Providing only
- * one dimension derives the other from the image's aspect ratio, like
- * `next/image` does for static imports.
+ * original dimensions Sanity encodes in every asset filename. The last two are
+ * swapped when the `or` param is `90` or `270`. Providing only one dimension
+ * derives the other from the image's aspect ratio, like `next/image` does for
+ * static imports.
  *
  * Image objects from GROQ queries are supported directly: the crop set in the
  * Studio is applied, the crop region is positioned around the hotspot when
@@ -250,12 +255,17 @@ export function Image(props: ImageProps): React.JSX.Element {
 
   // Rebuild built URLs with the resolved dimensions, so the crop region is
   // positioned around the hotspot when the aspect ratio changes. Any forwarded
-  // fit, crop mode or focal point is already on `builder`.
+  // fit, crop mode or focal point is already on `builder`. The CDN crops before
+  // it applies `or`, so a quarter turn needs the crop region of the unrotated box.
   const numericWidth = Number(width)
   const numericHeight = Number(height)
   if (builder && numericWidth > 0 && numericHeight > 0) {
+    const quarterTurn = isQuarterTurn(srcUrl)
     srcUrl = new URL(
-      builder.width(Math.round(numericWidth)).height(Math.round(numericHeight)).url(),
+      builder
+        .width(Math.round(quarterTurn ? numericHeight : numericWidth))
+        .height(Math.round(quarterTurn ? numericWidth : numericHeight))
+        .url(),
     )
     applyQueryParams(srcUrl, queryParams, forwardedParams)
   }
@@ -268,6 +278,9 @@ export function Image(props: ImageProps): React.JSX.Element {
   if (width) {
     srcUrl.searchParams.set('w', `${width}`)
   }
+  // Done here and not in the loader, which `next/image` skips for `unoptimized`.
+  // `fill` has no display box: `w` and `h` on its URL are already the CDN's.
+  if (!props.fill) resolveQuarterTurnBox(srcUrl)
 
   // Use the low-quality image preview from the image object for blur
   // placeholders, unless an explicit blurDataURL is provided. `metadata` is
